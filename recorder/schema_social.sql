@@ -83,7 +83,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
 
 -- Classement des lignes les moins ponctuelles sur les p_days derniers jours terminés (aujourd'hui exclu : journée incomplète).
 -- Seuil de volume pour qu'une ligne à 4 trains ne se retrouve pas en tête. Cars de remplacement exclus.
-CREATE OR REPLACE FUNCTION public.public_worst_lines(p_days INTEGER DEFAULT 7) RETURNS JSON
+CREATE OR REPLACE FUNCTION public.public_worst_lines_live(p_days INTEGER DEFAULT 7) RETURNS JSON
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   WITH p AS (SELECT to_char((now() AT TIME ZONE 'Europe/Paris') - make_interval(days => LEAST(GREATEST(COALESCE(p_days, 7), 1), 60)), 'YYYYMMDD') AS since,
                     to_char(now() AT TIME ZONE 'Europe/Paris', 'YYYYMMDD') AS today),
@@ -164,5 +164,28 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
 
 REVOKE ALL ON FUNCTION public.lp_line_days(TEXT) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.lp_metro_days(TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.public_worst_lines_live(INTEGER) FROM PUBLIC, anon, authenticated;
+
+-- Le classement ne change qu'une fois par jour (jours termines) et coute 2 a 3 s : calcule une fois par jour et lu depuis
+-- public_cache (la page « Mon mois » et le classement presse ne tombent plus en erreur quand la base est chargee).
+CREATE OR REPLACE FUNCTION public.refresh_social_cache() RETURNS VOID
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE ck TEXT := 'worst_7_' || to_char(now() AT TIME ZONE 'Europe/Paris', 'YYYYMMDD');
+BEGIN
+  IF EXISTS (SELECT 1 FROM public_cache WHERE public_cache.k = ck) THEN RETURN; END IF;
+  DELETE FROM public_cache WHERE public_cache.k LIKE 'worst\_7\_%';
+  INSERT INTO public_cache VALUES (ck, public_worst_lines_live(7), EXTRACT(EPOCH FROM now())::bigint) ON CONFLICT (k) DO NOTHING;
+END $$;
+REVOKE ALL ON FUNCTION public.refresh_social_cache() FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.public_worst_lines(p_days INTEGER DEFAULT 7) RETURNS JSON
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT COALESCE(
+    (SELECT v FROM public_cache WHERE COALESCE(p_days, 7) = 7 AND k = 'worst_7_' || to_char(now() AT TIME ZONE 'Europe/Paris', 'YYYYMMDD')),
+    public_worst_lines_live(p_days)) $$;
+
 REVOKE ALL ON FUNCTION public.public_data_span(), public.public_worst_lines(INTEGER), public.public_line_risk(TEXT, TEXT[]), public.public_demo_trips() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.public_data_span(), public.public_worst_lines(INTEGER), public.public_line_risk(TEXT, TEXT[]), public.public_demo_trips() TO anon, service_role;
+
+-- Remplit le cache du jour s'il manque (rien a faire s'il existe deja)
+SELECT public.refresh_social_cache();

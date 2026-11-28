@@ -88,7 +88,7 @@ WITH d AS (SELECT MAX(service_date) AS sd FROM trains
            WHERE train_num = p_num AND service_date <= to_char(now() AT TIME ZONE 'Europe/Paris', 'YYYYMMDD')),
 t AS (SELECT t.* FROM trains t, d WHERE t.train_num = p_num AND t.service_date = d.sd),
 g AS (SELECT DISTINCT ON (uic) uic, name FROM ref_stops WHERE location_type = 1 AND uic IS NOT NULL ORDER BY uic, stop_id)
-SELECT json_build_object('num', p_num, 'mode', t.mode, 'status', t.status, 'max_delay', t.max_delay_s,
+SELECT json_build_object('num', p_num, 'day', t.service_date, 'mode', t.mode, 'status', t.status, 'max_delay', t.max_delay_s,
   'line', (SELECT short_name FROM ref_routes WHERE route_id = t.route_id), 'long', (SELECT long_name FROM ref_routes WHERE route_id = t.route_id),
   'stops', COALESCE((SELECT json_agg(json_build_array(g.name, u.sched_arrival_ts, u.sched_departure_ts, u.arrival_delay_s, u.departure_delay_s,
                      COALESCE(u.skipped, FALSE), u.uic) ORDER BY u.stop_index)

@@ -14,6 +14,15 @@ ALTER TABLE lp_nodes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE lp_node_links ENABLE ROW LEVEL SECURITY;
 ALTER TABLE lp_meta ENABLE ROW LEVEL SECURITY;
 
+-- Horaires PREVUS SNCF d'aujourd'hui et de demain (GTFS statique, charges chaque nuit par load_reference.py). Le flux temps
+-- reel ne montre un train qu'environ une heure avant son depart : sans ces horaires, un trajet a 21 h cherche a 19 h ne
+-- trouverait rien. Utilises seulement pour les trains pas encore apparus dans le temps reel (table trains).
+CREATE TABLE IF NOT EXISTS ref_day_stops (service_date TEXT, trip_id TEXT, seq INTEGER, train_num TEXT, uic TEXT,
+  arr_ts BIGINT, dep_ts BIGINT, PRIMARY KEY (service_date, trip_id, seq));
+CREATE INDEX IF NOT EXISTS ref_day_stops_uic ON ref_day_stops(service_date, uic);
+CREATE INDEX IF NOT EXISTS ref_day_stops_num ON ref_day_stops(service_date, train_num, seq);
+ALTER TABLE ref_day_stops ENABLE ROW LEVEL SECURITY;
+
 -- Reconstruit les noeuds et les liens (une fois par jour suffit : les gares ne bougent pas).
 CREATE OR REPLACE FUNCTION public.refresh_node_links(p_force BOOLEAN DEFAULT FALSE) RETURNS VOID
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
@@ -47,9 +56,15 @@ SELECT public.refresh_node_links();
 CREATE OR REPLACE FUNCTION public.lp_leg_info(p_net TEXT, p_trip TEXT, p_day TEXT) RETURNS JSON
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
 SELECT CASE WHEN p_net = 'sncf' THEN
+  COALESCE(
   (SELECT json_build_object('num', t.train_num, 'line_id', t.route_id, 'line', r.short_name, 'mode', t.mode, 'dest', g.name)
      FROM trains t LEFT JOIN ref_routes r ON r.route_id = t.route_id LEFT JOIN lp_nodes g ON g.net = 'sncf' AND g.id = t.dest_uic
-    WHERE t.train_num = p_trip AND t.service_date = p_day)
+    WHERE t.train_num = p_trip AND t.service_date = p_day),
+  -- Train pas encore dans le temps reel : d'apres les horaires prevus (« planned » : pas de retard connu)
+  (SELECT json_build_object('num', rt.train_num, 'line_id', rt.route_id, 'line', r.short_name, 'mode', rt.mode, 'dest', g.name, 'planned', TRUE)
+     FROM ref_trips rt LEFT JOIN ref_routes r ON r.route_id = rt.route_id LEFT JOIN lp_nodes g ON g.net = 'sncf' AND g.id = rt.dest_uic
+    WHERE rt.train_num = p_trip AND rt.trip_id IN (SELECT trip_id FROM ref_day_stops WHERE service_date = p_day AND train_num = p_trip)
+    LIMIT 1))
 ELSE
   (SELECT json_build_object('num', t.train_num, 'line_id', t.line_id, 'line', l.short_name, 'mode', COALESCE(l.mode, t.mode), 'dest', t.dest_name)
      FROM idfm_trains t LEFT JOIN idfm_ref_lines l ON l.line_id = t.line_id WHERE t.journey_key = p_trip::bigint)
@@ -86,27 +101,38 @@ BEGIN
   -- Departs de A (3 h) et arrivees a B (8 h), trains non supprimes
   ea AS MATERIALIZED (
     SELECT 'sncf' AS net, u.train_num AS trip, NULL::bigint AS k, u.stop_index AS idx, u.sched_departure_ts AS t,
-           COALESCE(u.departure_delay_s, 0) AS dl, sa.node
+           COALESCE(u.departure_delay_s, 0) AS dl, sa.node, FALSE AS st
       FROM sa JOIN stop_updates u ON u.uic = sa.stop AND u.service_date = today
       JOIN trains t ON t.train_num = u.train_num AND t.service_date = u.service_date
      WHERE sa.net = 'sncf' AND u.sched_departure_ts IS NOT NULL AND NOT COALESCE(u.skipped, FALSE) AND COALESCE(t.status, '') <> 'CANCELED'
        AND u.sched_departure_ts + GREATEST(COALESCE(u.departure_delay_s, 0), 0) BETWEEN t0 - 300 AND t0 + 10800
     UNION ALL
-    SELECT 'idf', u.journey_key::text, u.journey_key, NULL, u.aimed_departure_ts, COALESCE(u.departure_delay_s, 0), sa.node
+    -- Trains SNCF pas encore dans le temps reel : horaires prevus
+    SELECT 'sncf', s.train_num, NULL::bigint, s.seq, s.dep_ts, 0, sa.node, TRUE
+      FROM sa JOIN ref_day_stops s ON s.uic = sa.stop AND s.service_date = today
+     WHERE sa.net = 'sncf' AND s.dep_ts BETWEEN t0 - 300 AND t0 + 10800
+       AND NOT EXISTS (SELECT 1 FROM trains t WHERE t.train_num = s.train_num AND t.service_date = today)
+    UNION ALL
+    SELECT 'idf', u.journey_key::text, u.journey_key, NULL, u.aimed_departure_ts, COALESCE(u.departure_delay_s, 0), sa.node, FALSE
       FROM sa JOIN idfm_stop_updates u ON u.stop_ref = sa.stop JOIN idfm_trains t ON t.journey_key = u.journey_key
      WHERE sa.net = 'idf' AND t.service_date = today AND u.aimed_departure_ts IS NOT NULL
        AND COALESCE(u.status, '') <> 'CANCELLED' AND COALESCE(t.status, '') <> 'CANCELLED'
        AND u.aimed_departure_ts + GREATEST(COALESCE(u.departure_delay_s, 0), 0) BETWEEN t0 - 300 AND t0 + 10800),
   eb AS MATERIALIZED (
     SELECT 'sncf' AS net, u.train_num AS trip, NULL::bigint AS k, u.stop_index AS idx, COALESCE(u.sched_arrival_ts, u.sched_departure_ts) AS t,
-           COALESCE(u.arrival_delay_s, u.departure_delay_s, 0) AS dl, sb.node
+           COALESCE(u.arrival_delay_s, u.departure_delay_s, 0) AS dl, sb.node, FALSE AS st
       FROM sb JOIN stop_updates u ON u.uic = sb.stop AND u.service_date = today
       JOIN trains t ON t.train_num = u.train_num AND t.service_date = u.service_date
      WHERE sb.net = 'sncf' AND NOT COALESCE(u.skipped, FALSE) AND COALESCE(t.status, '') <> 'CANCELED'
        AND COALESCE(u.sched_arrival_ts, u.sched_departure_ts) BETWEEN t0 - 300 AND t0 + 28800
     UNION ALL
+    SELECT 'sncf', s.train_num, NULL::bigint, s.seq, COALESCE(s.arr_ts, s.dep_ts), 0, sb.node, TRUE
+      FROM sb JOIN ref_day_stops s ON s.uic = sb.stop AND s.service_date = today
+     WHERE sb.net = 'sncf' AND COALESCE(s.arr_ts, s.dep_ts) BETWEEN t0 - 300 AND t0 + 28800
+       AND NOT EXISTS (SELECT 1 FROM trains t WHERE t.train_num = s.train_num AND t.service_date = today)
+    UNION ALL
     SELECT 'idf', u.journey_key::text, u.journey_key, NULL, COALESCE(u.aimed_arrival_ts, u.aimed_departure_ts),
-           COALESCE(u.arrival_delay_s, u.departure_delay_s, 0), sb.node
+           COALESCE(u.arrival_delay_s, u.departure_delay_s, 0), sb.node, FALSE
       FROM sb JOIN idfm_stop_updates u ON u.stop_ref = sb.stop JOIN idfm_trains t ON t.journey_key = u.journey_key
      WHERE sb.net = 'idf' AND t.service_date = today
        AND COALESCE(u.status, '') <> 'CANCELLED' AND COALESCE(t.status, '') <> 'CANCELLED'
@@ -120,7 +146,12 @@ BEGIN
     SELECT a.net, a.trip, a.t AS dep, a.dl AS ddl, a.node AS na, 'sncf' AS nnet, x.uic AS nid,
            COALESCE(x.sched_arrival_ts, x.sched_departure_ts) AS arr, COALESCE(x.arrival_delay_s, x.departure_delay_s, 0) AS adl
       FROM ea a JOIN stop_updates x ON x.train_num = a.trip AND x.service_date = today AND x.stop_index > a.idx
-     WHERE a.net = 'sncf' AND x.uic IS NOT NULL AND NOT COALESCE(x.skipped, FALSE)
+     WHERE a.net = 'sncf' AND NOT a.st AND x.uic IS NOT NULL AND NOT COALESCE(x.skipped, FALSE)
+       AND NOT EXISTS (SELECT 1 FROM dir WHERE dir.net = a.net AND dir.trip = a.trip)
+    UNION ALL
+    SELECT a.net, a.trip, a.t, a.dl, a.node, 'sncf', x.uic, COALESCE(x.arr_ts, x.dep_ts), 0
+      FROM ea a JOIN ref_day_stops x ON x.service_date = today AND x.train_num = a.trip AND x.seq > a.idx
+     WHERE a.net = 'sncf' AND a.st AND x.uic IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM dir WHERE dir.net = a.net AND dir.trip = a.trip)
     UNION ALL
     SELECT a.net, a.trip, a.t, a.dl, a.node, 'idf', COALESCE(s.parent_ref, s.stop_ref),
@@ -133,7 +164,12 @@ BEGIN
     SELECT b.net, b.trip, b.t AS arr, b.dl AS adl, b.node AS nb, 'sncf' AS nnet, x.uic AS nid,
            x.sched_departure_ts AS dep, COALESCE(x.departure_delay_s, 0) AS ddl
       FROM eb b JOIN stop_updates x ON x.train_num = b.trip AND x.service_date = today AND x.stop_index < b.idx
-     WHERE b.net = 'sncf' AND x.uic IS NOT NULL AND x.sched_departure_ts IS NOT NULL AND NOT COALESCE(x.skipped, FALSE)
+     WHERE b.net = 'sncf' AND NOT b.st AND x.uic IS NOT NULL AND x.sched_departure_ts IS NOT NULL AND NOT COALESCE(x.skipped, FALSE)
+       AND NOT EXISTS (SELECT 1 FROM dir WHERE dir.net = b.net AND dir.trip = b.trip)
+    UNION ALL
+    SELECT b.net, b.trip, b.t, b.dl, b.node, 'sncf', x.uic, x.dep_ts, 0
+      FROM eb b JOIN ref_day_stops x ON x.service_date = today AND x.train_num = b.trip AND x.seq < b.idx
+     WHERE b.net = 'sncf' AND b.st AND x.uic IS NOT NULL AND x.dep_ts IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM dir WHERE dir.net = b.net AND dir.trip = b.trip)
     UNION ALL
     SELECT b.net, b.trip, b.t, b.dl, b.node, 'idf', COALESCE(s.parent_ref, s.stop_ref), x.aimed_departure_ts, COALESCE(x.departure_delay_s, 0)

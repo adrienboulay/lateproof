@@ -468,7 +468,7 @@ const EN = {navApp:"My space", navCopilot:"Copilot", signup:"News", h1:"Train de
   newsBtn:"Disruptions", regionBtn:"My region", settings:"Settings", legendBtn:"Legend", menu:"Settings", expand:"Expand", newsHere:"Disruptions",
   direct:"Direct", oneChange:"1 change", changeAt:"Change at", walk:"walk", waitFor:"wait", tight:"Tight connection", missed:"Connection at risk",
   towards:"towards", journeys:"Options in the next 3 hours", launch:"Start my trip", allSettings:"All settings", layers:"Map style", legendSrc:"Legend and sources", locate:"Show my location", zoomIn:"Zoom in", zoomOut:"Zoom out", sources:"Map", traces:"Lines", dataSrc:"live data SNCF open data and Île-de-France Mobilités", notFound:"place not found", collapse:"Collapse", gKick:"On my way", gStop:"Stop", gGoTo:"Head to", gDepAt:"departs", gAtSt:"You're at the station", gBoard:"Board", gOnBoard:"On board", gGetOff:"Get off at", gArrAt:"arrival", gArrived:"Arrived", gArrivedAt:"You've arrived at", gBoardBtn:"I'm on board", gOffBtn:"I've got off", gNoGps:"Location off: confirm each step with the buttons.", gGps:"Your position confirms each step.", gLate:"late", gRisk:"Connection at risk", gPlanB:"Plan B", gTakeB:"Take this plan B", gReplan:"Looking for another route…", gNoB:"No other route found for now. Ask staff on the platform.", gMissed:"Your train has left", gCancel:"Train cancelled", gSaved:"Trip saved in My space", gProof:"Create my certificate", gTotal:"Arrival", gWalk:"Walk to", gStep:"stop", gLive:"Live, updated every minute", gPlanBOn:"Plan B adopted", gEnd:"Done",
-  noJourney:"No route found in the next 3 hours (trains, RER, Transilien, metro and tram).", changes:"changes", stopsN:"stops", stop1:"stop", estNote:"Times estimated from the network map: metro and tram publish no timetable.", liveFirst:"next departure live", estimated:"estimated times",
+  plannedT:"timetable, not live yet", noJourney:"No route found in the next 3 hours (trains, RER, Transilien, metro and tram).", changes:"changes", stopsN:"stops", stop1:"stop", estNote:"Times estimated from the network map: metro and tram publish no timetable.", liveFirst:"next departure live", estimated:"estimated times",
   journeyNote:"Times and delays from live data. Connection checked with the known delays.", arrLate:"late on arrival", arrOk:"on time on arrival", leaveAt:"Leave", arriveAt:"arrive",
   dur:"min", hr:"h", trainN:"train", origFr:"original in French",
   mapPick:"Pick on the map", pickA:"Click the map or a station to choose the departure", pickB:"Click the map or a station to choose the arrival", pickPos:"Click the map to set your position",
@@ -497,7 +497,7 @@ Object.assign(FR, {tabGL:"TGV & Intercités", tabTER:"TER & régionaux", noHour:
   tripBtn:"Mon trajet", menu:"Préférences", expand:"Agrandir", newsHere:"Perturbations",
   direct:"Direct", oneChange:"1 correspondance", changeAt:"Correspondance à", walk:"à pied", waitFor:"attente", tight:"Correspondance juste", missed:"Correspondance compromise",
   towards:"direction", journeys:"Itinéraires des 3 prochaines heures", launch:"Lancer mon trajet", allSettings:"Tous les réglages", layers:"Fond de carte", legendSrc:"Légende et sources", locate:"Me localiser", zoomIn:"Zoomer", zoomOut:"Dézoomer", sources:"Fond de carte", traces:"Tracés", dataSrc:"données en direct SNCF open data et Île-de-France Mobilités", notFound:"lieu introuvable", collapse:"Réduire", posPh:"Adresse ou gare", gKick:"En route", gStop:"Arrêter", gGoTo:"Rejoins", gDepAt:"départ", gAtSt:"Tu es à la gare", gBoard:"Monte dans le", gOnBoard:"À bord", gGetOff:"Descends à", gArrAt:"arrivée", gArrived:"Arrivé", gArrivedAt:"Tu es arrivé à", gBoardBtn:"Je suis à bord", gOffBtn:"Je suis descendu", gNoGps:"Position désactivée : valide chaque étape avec les boutons.", gGps:"Ta position valide chaque étape.", gLate:"de retard", gRisk:"Correspondance compromise", gPlanB:"Plan B", gTakeB:"Prendre ce plan B", gReplan:"Je cherche un autre itinéraire…", gNoB:"Pas d'autre itinéraire pour l'instant. Demande au personnel en gare.", gMissed:"Ton train est parti", gCancel:"Train supprimé", gSaved:"Voyage enregistré dans Mon espace", gProof:"Créer mon justificatif", gTotal:"Arrivée", gWalk:"Marche jusqu'à", gStep:"arrêt", gLive:"En direct, mis à jour chaque minute", gPlanBOn:"Plan B adopté", gEnd:"Terminer",
-  noJourney:"Aucun itinéraire trouvé dans les 3 prochaines heures (train, RER, Transilien, métro et tram).", changes:"correspondances", stopsN:"arrêts", stop1:"arrêt", estNote:"Horaires estimés d'après le plan du réseau : le métro et le tram ne publient pas d'horaires.", liveFirst:"prochain passage en direct", estimated:"horaires estimés",
+  plannedT:"horaire prévu, pas encore en direct", noJourney:"Aucun itinéraire trouvé dans les 3 prochaines heures (train, RER, Transilien, métro et tram).", changes:"correspondances", stopsN:"arrêts", stop1:"arrêt", estNote:"Horaires estimés d'après le plan du réseau : le métro et le tram ne publient pas d'horaires.", liveFirst:"prochain passage en direct", estimated:"horaires estimés",
   journeyNote:"Horaires et retards en temps réel. Correspondance vérifiée avec les retards connus.", arrLate:"de retard à l'arrivée", arrOk:"à l'heure à l'arrivée", leaveAt:"Départ", arriveAt:"arrivée",
   dur:"min", hr:"h", trainN:"train", origFr:"texte d'origine en français",
   mapPick:"Choisir sur la carte", pickA:"Clique sur la carte ou sur une gare pour choisir le départ", pickB:"Clique sur la carte ou sur une gare pour choisir l'arrivée", pickPos:"Clique sur la carte pour choisir ta position",
@@ -1457,7 +1457,7 @@ function journeyHtml(j, i) {
         (x.cls ? ` · ${x.cls === "bad" ? T.missed : T.tight}` : "") + `</span></li>` : "";
       return between +
         `<li class="leg" style="--lc:${c}"><span class="t">${hhmm(l.dep)}${dl(l.dep_delay)}</span><span class="rail"></span><span class="what"><b>${esc(l.from[0] || "")}</b>` +
-        `<small>${legPic(l)} ${inf.dest ? `${T.towards} ${esc(inf.dest)}` : ""}${inf.num ? ` · ${T.trainN} ${esc(inf.num)}` : ""}</small></span></li>` +
+        `<small>${legPic(l)} ${inf.dest ? `${T.towards} ${esc(inf.dest)}` : ""}${inf.num ? ` · ${T.trainN} ${esc(inf.num)}` : ""}${inf.planned ? ` · ${T.plannedT}` : ""}</small></span></li>` +
         `<li class="leg end" style="--lc:${c}"><span class="t">${hhmm(l.arr)}${dl(l.arr_delay)}</span><span class="rail"></span><span class="what"><b>${esc(l.to[0] || "")}</b></span></li>`;
     }).join("") + `</ol>`;
     if (wa) body = body.replace(`<ol class="legs">`, `<ol class="legs">` + walkRow(dep, `${T.walkTo} ${esc(first.from[0] || "")} · ${Math.round(wa / 60)} ${T.min} (${esc(ctx.a.place.label)})`));
@@ -1699,6 +1699,8 @@ async function refreshGuide(g) {
     const inf = l.info || {}; if (!inf.num || g.st[k] === 3 || g.j.est) return;
     let t = null; try { t = await rpc("public_train", {p_num: inf.num}); } catch (e) { return; }
     if (!t || !t.stops) return;
+    // Train d'après les horaires prévus, pas encore dans le temps réel : ne pas reprendre les retards d'un jour précédent
+    if (inf.planned && t.day && t.day !== new Date().toLocaleDateString("sv-SE", {timeZone: "Europe/Paris"}).replace(/-/g, "")) return;
     const fi = t.stops.findIndex(x => normName(x[0]) === normName(l.from[0])), ti = t.stops.findIndex(x => normName(x[0]) === normName(l.to[0]));
     const lv = {};
     if (fi >= 0) { lv.dep_delay = t.stops[fi][4] ?? t.stops[fi][3] ?? 0; lv.skipFrom = !!t.stops[fi][5]; }
@@ -1837,8 +1839,10 @@ async function openTrip(a, b) {
   if (ctx !== me) return;
   // Seulement RER / Transilien : les vrais horaires (déjà proposés) valent mieux qu'une estimation
   if (mj && js.length && mj.legs.every(l => l.info.mode === "RER" || l.info.mode === "TRANSILIEN")) mj = null;
+  const arrOf = j => realT(j.arr, j.arr_delay) + (ctx.b && ctx.b.place && !j.est ? ctx.b.place.walk_s : 0);
+  // Estimation métro nettement plus lente que le premier train (ex. 5 correspondances, 1 h contre 36 min en direct) : on ne la montre pas
+  if (mj && js.length && arrOf(mj) > arrOf(js[0]) + 900) mj = null;
   if (mj) {
-    const arrOf = j => realT(j.arr, j.arr_delay) + (ctx.b && ctx.b.place && !j.est ? ctx.b.place.walk_s : 0);
     // Le métro passe devant si on arrive plus tôt qu'avec le premier train proposé
     if (!js.length || arrOf(mj) < arrOf(js[0])) js.unshift(mj); else js.push(mj);
   }

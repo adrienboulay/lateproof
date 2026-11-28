@@ -4,7 +4,7 @@ name: admin
 on:
   push:
     branches: [main]
-    paths: ["supabase/functions/admin/**", "recorder/schema_admin.sql", "recorder/schema_social.sql", ".github/workflows/admin.yml"]
+    paths: ["supabase/functions/admin/**", "recorder/schema_admin.sql", "recorder/schema_social.sql", "recorder/schema_journey.sql", ".github/workflows/admin.yml"]
   workflow_dispatch: {}
 permissions:
   contents: read
@@ -40,6 +40,21 @@ jobs:
           for r in rows: print("  ", r)
           w = json.loads(c.execute("SELECT public_worst_lines(7)::text").fetchone()[0])
           print("classement :", [(x["name"], x["mode"], x["pct15"]) for x in w["worst"]][:15])
+          c.close()
+          EOF
+      - name: Itinéraires (horaires prévus + temps réel)
+        run: |
+          python - <<'EOF'
+          import os, time, json, psycopg
+          c = psycopg.connect(os.environ["DATABASE_URL"])
+          print("horaires prévus :", c.execute("SELECT service_date, COUNT(*), COUNT(DISTINCT train_num) FROM ref_day_stops GROUP BY 1 ORDER BY 1").fetchall())
+          for a, b, lab in [("sncf|87686006", "sncf|87751008", "Paris GdL -> Marseille"), ("sncf|87723197", "sncf|87686006", "Lyon PD -> Paris GdL"),
+                            ("sncf|87581009", "sncf|87391003", "Bordeaux -> Paris Montparnasse"), ("sncf|87384008", "idf|Q:64021", "St-Lazare -> Versailles RD")]:
+              (an, ai), (bn, bi) = a.split("|"), b.split("|")
+              t = time.time(); r = json.loads(c.execute("SELECT public_journey(%s,%s,%s,%s)::text", (an, ai, bn, bi)).fetchone()[0])
+              js = r["journeys"]
+              print(f"{lab} ({time.time()-t:.2f} s) : {len(js)} itinéraires", [(time.strftime('%H:%M', time.gmtime(j['dep'] + 3600)), '+'.join((l['info'] or {}).get('num', '?') + ('*' if (l['info'] or {}).get('planned') else '') for l in j['legs'])) for j in js[:8]])
+          t = time.time(); c.execute("SELECT public_worst_lines(7)").fetchone(); print(f"classement depuis le cache : {time.time()-t:.2f} s")
           c.close()
           EOF
       - uses: supabase/setup-cli@v1
