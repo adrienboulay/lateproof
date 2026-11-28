@@ -518,7 +518,7 @@ route(/^\/$/, async () => {
     const js = best(r.journeys || []).slice(0, 3);
     $("opts").innerHTML = js.length ? `<div class="list">${js.map(j => {
       const f = j.legs[0], l = j.legs[j.legs.length - 1];
-      return `<div class="item" style="cursor:default"><span class="t">${fmt.time(f.dep)} → ${fmt.time(l.arr)}</span><span class="r">${badge(l.arr_delay, false)}</span>
+      return `<div class="item" style="cursor:default"><span class="t">${fmt.time(f.dep)} → ${fmt.time(l.arr)}</span><span class="r">${j.legs.some(x => x.info && x.info.planned) && !(l.arr_delay >= 60) ? `<span class="d">${L("horaire prévu", "timetable")}</span>` : badge(l.arr_delay, false)}</span>
         <span class="s">${j.legs.map(x => esc(modeName(x.info && x.info.mode, x.info && x.info.line))).join(" › ")}${j.legs.length > 1 ? ` · ${L("correspondance à", "change at")} ${esc(j.legs[1].from[0])}` : " · direct"}</span><span class="s rk" data-risk="${esc(JSON.stringify(j.legs.map(x => [x.net, x.info && x.info.line_id]).filter(x => x[1])))}"></span></div>`; }).join("")}</div>`
       : `<p class="muted" style="margin:0">${L("Aucun train trouvé dans les 3 prochaines heures (trains, RER, Transilien).", "No train found in the next 3 hours (trains, RER, Transilien).")}</p>`;
     showRisk();

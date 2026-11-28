@@ -181,7 +181,9 @@ REVOKE ALL ON FUNCTION public.refresh_social_cache() FROM PUBLIC, anon, authenti
 CREATE OR REPLACE FUNCTION public.public_worst_lines(p_days INTEGER DEFAULT 7) RETURNS JSON
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT COALESCE(
-    (SELECT v FROM public_cache WHERE COALESCE(p_days, 7) = 7 AND k = 'worst_7_' || to_char(now() AT TIME ZONE 'Europe/Paris', 'YYYYMMDD')),
+    -- le plus recent (celui de la veille reste servi la nuit, en attendant le calcul du jour)
+    (SELECT v FROM public_cache WHERE COALESCE(p_days, 7) = 7 AND k LIKE 'worst\_7\_%' AND updated_at > EXTRACT(EPOCH FROM now())::bigint - 172800
+      ORDER BY k DESC LIMIT 1),
     public_worst_lines_live(p_days)) $$;
 
 REVOKE ALL ON FUNCTION public.public_data_span(), public.public_worst_lines(INTEGER), public.public_line_risk(TEXT, TEXT[]), public.public_demo_trips() FROM PUBLIC;
