@@ -1,6 +1,6 @@
 # LateProof
 
-Train delay assistant on Solana: it warns you before your trip, proves your delay with a verifiable certificate, and pays you back automatically.
+Train delay copilot on Solana: it warns you before your trip, proves your delay with a verifiable certificate, and tells you what you are owed (the claim is prefilled; you send it yourself).
 
 > Part of the LateProof project: see the [main README](../README.md) for the whole project and the before / during split.
 
