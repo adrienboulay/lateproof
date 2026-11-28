@@ -434,8 +434,16 @@ else speakBox.closest("label").hidden = true;
 // (silence de 0 s), puis la vraie voix y est jouée quand elle arrive.
 const gusAudio = new Audio(); gusAudio.preload = "auto";
 const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
-let speechReady = false, audioPrimed = false;
+let speechReady = false, audioPrimed = false, actx = null, curSrc = null;
+// Safari 17+ : le son des pages passe même avec le bouton silencieux de l'iPhone
+try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
 function unlockSpeech() {
+  // Moteur audio du téléphone (Web Audio) démarré pendant l'appui : c'est lui qui jouera la voix ensuite
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) { actx = actx || new AC(); if (actx.state !== "running") actx.resume();
+      const b = actx.createBuffer(1, 1, 22050), src = actx.createBufferSource(); src.buffer = b; src.connect(actx.destination); src.start(0); }
+  } catch (e) {}
   if (!audioPrimed) { try { gusAudio.src = SILENT; gusAudio.play().then(() => { audioPrimed = true; }).catch(() => {}); } catch (e) {} }
   if (canSpeak && !speechReady) { try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); speechSynthesis.resume(); speechReady = true; } catch (e) {} }
 }
@@ -460,7 +468,16 @@ function say(text) {
       const r = CFG.url ? await fetch(`${CFG.url}/functions/v1/voice`, {method: "POST", headers: {"Content-Type": "application/json"},
         body: JSON.stringify({lang: EN ? "en" : "fr", say: clean}), signal: AbortSignal.timeout(15000)}) : null;
       if (r && r.ok && (r.headers.get("content-type") || "").includes("audio")) {
-        const url = URL.createObjectURL(await r.blob());
+        const data = await r.arrayBuffer();
+        if (actx) {
+          try {
+            if (actx.state !== "running") await actx.resume();
+            const ab = await new Promise((ok, ko) => actx.decodeAudioData(data.slice(0), ok, ko));
+            const src = actx.createBufferSource(); src.buffer = ab; src.connect(actx.destination);
+            src.onended = done; curSrc = src; src.start(0); setTimeout(done, ab.duration * 1000 + 1500); return;
+          } catch (e) {}
+        }
+        const url = URL.createObjectURL(new Blob([data], {type: "audio/mpeg"}));
         gusAudio.onended = gusAudio.onerror = () => { URL.revokeObjectURL(url); done(); };
         gusAudio.src = url;
         await gusAudio.play(); setTimeout(done, 40000); return;
@@ -469,7 +486,7 @@ function say(text) {
     sayLocal(clean, done);        // secours : la voix du navigateur
   });
 }
-function stopSpeaking() { if (canSpeak) speechSynthesis.cancel(); try { gusAudio.pause(); } catch (e) {} }
+function stopSpeaking() { if (canSpeak) speechSynthesis.cancel(); try { gusAudio.pause(); } catch (e) {} try { if (curSrc) curSrc.stop(); } catch (e) {} curSrc = null; }
 speakBox.checked = store.get("lp-speak") === true;
 speakBox.addEventListener("change", () => { store.set("lp-speak", speakBox.checked); if (!speakBox.checked) stopSpeaking(); });
 handsBox.checked = store.get("lp-handsfree") === true;
