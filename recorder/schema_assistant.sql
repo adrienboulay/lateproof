@@ -26,7 +26,10 @@ m AS (
 SELECT COALESCE(json_agg(json_build_object('net', net, 'id', id, 'name', name,
          'lat', round(lat::numeric, 5), 'lon', round(lon::numeric, 5))), '[]'::json)
 FROM (SELECT m.* FROM m, q
-      ORDER BY (m.nn = q.q) DESC, (m.nn LIKE q.q || '%') DESC, length(m.nn), m.net DESC LIMIT 8) x $$;
+      -- A nom egal, la gare ou passent des trains aujourd'hui avant l'arret de car homonyme (« Grenoble »)
+      ORDER BY (m.nn = q.q) DESC, (m.nn LIKE q.q || '%') DESC,
+               (m.net = 'idf' OR EXISTS (SELECT 1 FROM ref_day_stops s WHERE s.service_date = to_char(now() AT TIME ZONE 'Europe/Paris', 'YYYYMMDD') AND s.uic = m.id)) DESC,
+               length(m.nn), m.net DESC LIMIT 8) x $$;
 REVOKE ALL ON FUNCTION public.public_find_stop(TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.public_find_stop(TEXT) TO anon;
 

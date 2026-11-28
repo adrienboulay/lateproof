@@ -14,14 +14,7 @@ ALTER TABLE lp_nodes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE lp_node_links ENABLE ROW LEVEL SECURITY;
 ALTER TABLE lp_meta ENABLE ROW LEVEL SECURITY;
 
--- Horaires PREVUS SNCF d'aujourd'hui et de demain (GTFS statique, charges chaque nuit par load_reference.py). Le flux temps
--- reel ne montre un train qu'environ une heure avant son depart : sans ces horaires, un trajet a 21 h cherche a 19 h ne
--- trouverait rien. Utilises seulement pour les trains pas encore apparus dans le temps reel (table trains).
-CREATE TABLE IF NOT EXISTS ref_day_stops (service_date TEXT, trip_id TEXT, seq INTEGER, train_num TEXT, uic TEXT,
-  arr_ts BIGINT, dep_ts BIGINT, PRIMARY KEY (service_date, trip_id, seq));
-CREATE INDEX IF NOT EXISTS ref_day_stops_uic ON ref_day_stops(service_date, uic);
-CREATE INDEX IF NOT EXISTS ref_day_stops_num ON ref_day_stops(service_date, train_num, seq);
-ALTER TABLE ref_day_stops ENABLE ROW LEVEL SECURITY;
+-- (Horaires prevus du jour : table ref_day_stops, dans schema.sql)
 
 -- Reconstruit les noeuds et les liens (une fois par jour suffit : les gares ne bougent pas).
 CREATE OR REPLACE FUNCTION public.refresh_node_links(p_force BOOLEAN DEFAULT FALSE) RETURNS VOID

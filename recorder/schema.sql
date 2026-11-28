@@ -43,6 +43,15 @@ CREATE TABLE IF NOT EXISTS ref_calendar (     -- quels services circulent quel j
   PRIMARY KEY (service_id, service_date));
 CREATE INDEX IF NOT EXISTS ref_calendar_date ON ref_calendar(service_date);
 
+-- Horaires PREVUS SNCF d'aujourd'hui et de demain (GTFS statique, charges chaque nuit par load_reference.py). Le flux temps
+-- reel ne montre un train qu'environ une heure avant son depart : sans ces horaires, un trajet a 21 h cherche a 19 h ne
+-- trouverait rien. Utilises seulement pour les trains pas encore apparus dans le temps reel (table trains).
+CREATE TABLE IF NOT EXISTS ref_day_stops (service_date TEXT, trip_id TEXT, seq INTEGER, train_num TEXT, uic TEXT,
+  arr_ts BIGINT, dep_ts BIGINT, PRIMARY KEY (service_date, trip_id, seq));
+CREATE INDEX IF NOT EXISTS ref_day_stops_uic ON ref_day_stops(service_date, uic);
+CREATE INDEX IF NOT EXISTS ref_day_stops_num ON ref_day_stops(service_date, train_num, seq);
+ALTER TABLE ref_day_stops ENABLE ROW LEVEL SECURITY;
+
 CREATE TABLE IF NOT EXISTS ref_loads (loaded_at BIGINT, feed_version TEXT, n_routes INTEGER, n_stops INTEGER, n_trips INTEGER, n_calendar INTEGER);
 
 -- ============ TEMPS REEL (enregistré toutes les ~2-5 min) ============

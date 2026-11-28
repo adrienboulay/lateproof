@@ -1345,7 +1345,9 @@ function setCtx(c) {
   drawNetwork(); drawStations(); drawCtx(); drawList(); drawEvents();
   const h = !c || c.type === "tripform" || c.type === "around" ? "" : c.type === "region" ? "region=" + c.r.id :
     c.type === "line" ? "ligne=" + encodeURIComponent(c.line.net + "|" + c.line.id) :
-    c.type === "station" ? (c.s.id ? "gare=" + encodeURIComponent(key(c.s)) : "") : "trajet=" + encodeURIComponent(key(c.a) + ">" + key(c.b));
+    c.type === "station" ? (c.s.id ? "gare=" + encodeURIComponent(key(c.s)) : "") : "trajet=" + encodeURIComponent(key(c.a) + ">" + key(c.b)) +
+      // bout absent de la carte : nom et position dans le lien, pour le rouvrir ou le partager
+      [["an", c.a], ["bn", c.b]].map(([p, e]) => e && e.id && !findSt(key(e)) && isFinite(e.lat) ? `&${p}=${encodeURIComponent([e.name || "", e.lat, e.lon].join("~"))}` : "").join("");
   history.replaceState(null, "", h ? "#" + h : location.pathname + location.search);
   setTimeout(() => map.invalidateSize(), 0);
 }
@@ -2075,9 +2077,13 @@ function boot() {
   if (h.get("ligne")) { const [net, id] = h.get("ligne").split("|"); const l = lines.find(x => x.net === net && x.id === id); if (l) return openLine(l); }
   if (h.get("gare")) { const s = findSt(h.get("gare")); if (s) { map.setView([s.lat, s.lon], 14); return openStation(s); } }
   if (h.get("vers")) { openSpoken(h.get("de") || "ma position", h.get("vers")); history.replaceState(null, "", location.pathname + location.search); return; }
-  if (h.get("trajet")) { const [ka, kb] = h.get("trajet").split(">"); const a = findSt(ka), b = findSt(kb);
+  if (h.get("trajet")) { const [ka, kb] = h.get("trajet").split(">");
+    // Arrêt absent de la carte (arrêt de car, gare sans train aujourd'hui) : on le reconstruit avec le nom et la position du lien
+    const stub = (k, q) => { const [net, id] = (k || "").split("|"), [name, lat, lon] = (q || "").split("~");
+      return net && id && lat !== undefined && lat !== "" && isFinite(+lat) && isFinite(+lon) ? {net, id, name: name || id, lat: +lat, lon: +lon} : null; };
+    const a = findSt(ka) || stub(ka, h.get("an")), b = findSt(kb) || stub(kb, h.get("bn"));
     // « go=1 » (raccourci « Lancer » de l'accueil) : on lance tout de suite le guidage sur le meilleur trajet proposé
-    if (a && b) { const go = h.get("go") === "1"; if (go) history.replaceState(null, "", location.pathname + location.search + "#trajet=" + encodeURIComponent(h.get("trajet")));
+    if (a && b) { const go = h.get("go") === "1"; if (go) { h.delete("go"); history.replaceState(null, "", location.pathname + location.search + "#" + h.toString()); }
       return openTrip(a, b).then(() => { if (go && ctx && ctx.type === "trip" && ctx.data && ctx.data.journeys && ctx.data.journeys[0]) startGuide(ctx.data.journeys[0]); }); } }
   const saved = savedTrips()[0];
   if (saved && profile !== "grandes_lignes") { const a = findSt(saved.a), b = findSt(saved.b); if (a && b) return openTrip(a, b); }

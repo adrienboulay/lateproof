@@ -316,7 +316,9 @@ function addTrip(a, b, main) {
   if (main || !l.length) l.unshift(t); else l.push(t);
   saveTrips(l); return t;
 }
-const tripHash = (t, go) => `carte.html#trajet=${encodeURIComponent(t.a.net + "|" + t.a.id + ">" + t.b.net + "|" + t.b.id)}${go ? "&go=1" : ""}`;
+// Nom et position de chaque bout du trajet : la carte ouvre le trajet même si l'arrêt n'est pas une de ses gares (arrêt de car « Grenoble »)
+const endQ = e => encodeURIComponent([e.name || "", e.lat ?? "", e.lon ?? ""].join("~"));
+const tripHash = (t, go) => `carte.html#trajet=${encodeURIComponent(t.a.net + "|" + t.a.id + ">" + t.b.net + "|" + t.b.id)}&an=${endQ(t.a)}&bn=${endQ(t.b)}${go ? "&go=1" : ""}`;
 // Ancien format (un seul trajet, lpa-home) : repris une fois dans les favoris
 (() => { const h = store.get("lpa-home"); if (h && h.a && h.b && h.a.id && h.b.id) { addTrip(h.a, h.b, true); store.set("lpa-home", null); } })();
 // Trajet tapé dans Gus (texte « Lyon → Grenoble ») sans favori : on retrouve les gares une fois
