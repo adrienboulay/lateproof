@@ -1,0 +1,50 @@
+# Génère une réplique de Gus avec ElevenLabs (texte -> MP3 + temps de chaque caractère) pour la vidéo de démo.
+# Secret : ELEVENLABS_API_KEY. Le fichier sort en artefact « gus-voice » (rien n'est publié ailleurs).
+name: gus-voice
+on:
+  workflow_dispatch:
+    inputs:
+      text:
+        description: "Texte à lire"
+        required: true
+      voice:
+        description: "Identifiant de voix ElevenLabs"
+        default: "IKne3meq5aSn9XLyUdCD"
+      model:
+        description: "Modèle"
+        default: "eleven_multilingual_v2"
+permissions:
+  contents: read
+jobs:
+  tts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      TEXT: ${{ inputs.text }}
+      VOICE: ${{ inputs.voice }}
+      MODEL: ${{ inputs.model }}
+    steps:
+      - name: Voix ElevenLabs avec horodatage
+        run: |
+          python3 - <<'EOF'
+          import base64, json, os, urllib.request
+          body = json.dumps({"text": os.environ["TEXT"], "model_id": os.environ["MODEL"],
+                             "voice_settings": {"stability": 0.45, "similarity_boost": 0.8, "style": 0.35, "use_speaker_boost": True}}).encode()
+          def call(voice):
+              req = urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{voice}/with-timestamps?output_format=mp3_44100_128",
+                                           data=body, headers={"xi-api-key": os.environ["ELEVENLABS_API_KEY"], "Content-Type": "application/json"})
+              return json.loads(urllib.request.urlopen(req, timeout=90).read())
+          try: r = call(os.environ["VOICE"]); used = os.environ["VOICE"]
+          except Exception as e:
+              print("voix demandée indisponible :", str(e)[:200]); used = "JBFqnCBsd6RMkjVDRZzb"; r = call(used)
+          os.makedirs("out", exist_ok=True)
+          open("out/gus.mp3", "wb").write(base64.b64decode(r["audio_base64"]))
+          json.dump({"voice": used, "alignment": r.get("normalized_alignment") or r.get("alignment")}, open("out/gus.json", "w"))
+          print("voix", used, "-", os.path.getsize("out/gus.mp3"), "octets")
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gus-voice
+          path: out/
+          retention-days: 3
