@@ -112,10 +112,10 @@ section[id]{scroll-margin-top:90px}
 /* ================================================================ Révision G : matière
    Profondeur physique et codes ferroviaires, par-dessus les styles de chaque page (ce fichier est chargé en dernier).
    Équilibre des couleurs : ~65 % neutres (fonds, surfaces), ~25 % --acid pêche #FFBE98 (logo, appel à l'action, tout ce qui touche au
-   trajet), ~10 % --orange #FF5C93, magenta (les retards et les suppressions). Boutons secondaires : pêche sourd --peach-2. */
+   trajet), ~10 % --orange #FF3B3B, rouge vif (les retards et les suppressions). Boutons secondaires : pêche sourd --peach-2. */
 :root{
   --bg:#0F1114;--surface:#171A1E;--surface2:#1E2227;--surface3:#282D34;--line:#262B31;
-  --acid:#FFBE98;--acid-ink:#121417;--orange:#FF5C93;--ok:#3DD68C;--peach-2:#D49A7A;--peach-2-bg:#2A211E;--alert:var(--orange);
+  --acid:#FFBE98;--acid-ink:#121417;--orange:#FF3B3B;--ok:#3DD68C;--peach-2:#D49A7A;--peach-2-bg:#2A211E;--alert:var(--orange);
   --lime:var(--acid);--amber:var(--orange);
   --edge-hi:rgb(255 255 255/.12);--edge-lo:rgb(255 255 255/.02);
   --mono:"JetBrains Mono",ui-monospace,"Cascadia Code",Consolas,monospace;
@@ -168,7 +168,7 @@ body{background-image:var(--grain)}
 .kicker,.demo-tag,.kick,.pill3 .tag,.gd .now .k{letter-spacing:.06em!important}
 .big-num b{letter-spacing:-.05em!important;font-weight:700}
 
-/* ---- Statuts : « à l'heure » en vert, retard et suppression en magenta. Accent de marque : pêche #FFBE98 */
+/* ---- Statuts : « à l'heure » en vert, retard et suppression en rouge vif. Accent de marque : pêche #FFBE98 */
 .d-ok{background:rgb(61 214 140/.13);color:var(--ok)}
 .d-mid,.d-bad{background:color-mix(in srgb,var(--orange) 15%,transparent);color:var(--orange)}
 .d-x{background:color-mix(in srgb,var(--alert) 16%,transparent)!important;color:var(--alert)!important}
@@ -189,7 +189,7 @@ body{background-image:var(--grain)}
 .lp-alert{margin-top:-30px!important;margin-inline:14px;rotate:.8deg;box-shadow:inset 3px 0 0 var(--orange),var(--elev-2)!important}
 @media (prefers-reduced-motion:reduce){.lp-lift,.lp-alert{rotate:none}}
 
-/* ---- Ligne de trajet (appli : arrêts d'un train) : rail épais, gares lisibles, tronçon en retard en magenta */
+/* ---- Ligne de trajet (appli : arrêts d'un train) : rail épais, gares lisibles, tronçon en retard en rouge vif */
 .tl li{grid-template-columns:58px 18px minmax(0,1fr) auto}
 .tl .rail::before{left:6px;width:4px;border-radius:2px;background:#3B4149}
 .tl .rail::after{left:1px;top:4px;width:14px;height:14px;border:3px solid #59606A;background:var(--bg)}
