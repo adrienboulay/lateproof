@@ -2090,7 +2090,15 @@ function boot() {
     // Arrêt absent de la carte (arrêt de car, gare sans train aujourd'hui) : on le reconstruit avec le nom et la position du lien
     const stub = (k, q) => { const [net, id] = (k || "").split("|"), [name, lat, lon] = (q || "").split("~");
       return net && id && lat !== undefined && lat !== "" && isFinite(+lat) && isFinite(+lon) ? {net, id, name: name || id, lat: +lat, lon: +lon} : null; };
-    const a = findSt(ka) || stub(ka, h.get("an")), b = findSt(kb) || stub(kb, h.get("bn"));
+    let a = findSt(ka) || stub(ka, h.get("an")), b = findSt(kb) || stub(kb, h.get("bn"));
+    // La nuit, la carte ne connaît que les gares qui ont déjà eu un train aujourd'hui : on demande les autres à la base
+    if (!a || !b) {
+      const info = k => { const [net, id] = (k || "").split("|"); return net && id ? rpc("public_stop_info", {p_net: net, p_id: id}).catch(() => null) : Promise.resolve(null); };
+      return Promise.all([a || info(ka), b || info(kb)]).then(([x, y]) => {
+        if (!x || !y || !isFinite(x.lat) || !isFinite(y.lat)) return;
+        history.replaceState(null, "", location.pathname + location.search + location.hash.replace(/&?an=[^&]*|&?bn=[^&]*/g, "") + `&an=${encodeURIComponent([x.name, x.lat, x.lon].join("~"))}&bn=${encodeURIComponent([y.name, y.lat, y.lon].join("~"))}`);
+        booted = false; boot(); });
+    }
     // « go=1 » (raccourci « Lancer » de l'accueil) : on lance tout de suite le guidage sur le meilleur trajet proposé
     if (a && b) { const go = h.get("go") === "1"; if (go) { h.delete("go"); history.replaceState(null, "", location.pathname + location.search + "#" + h.toString()); }
       return openTrip(a, b).then(() => { if (go && ctx && ctx.type === "trip" && ctx.data && ctx.data.journeys && ctx.data.journeys[0]) startGuide(ctx.data.journeys[0]); }); } }

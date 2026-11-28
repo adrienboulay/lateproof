@@ -228,3 +228,14 @@ FROM (SELECT n.*, 111000 * sqrt((n.lat - p_lat) ^ 2 + ((n.lon - p_lon) * cos(rad
 WHERE d < 3000 $$;
 REVOKE ALL ON FUNCTION public.public_nearest_stops(DOUBLE PRECISION, DOUBLE PRECISION) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.public_nearest_stops(DOUBLE PRECISION, DOUBLE PRECISION) TO anon, service_role;
+
+-- Nom et position d'une gare d'après son identifiant (la carte ne charge que les gares avec des trains aujourd'hui :
+-- la nuit, un lien de trajet vers une gare encore sans train doit quand même s'ouvrir).
+CREATE OR REPLACE FUNCTION public.public_stop_info(p_net TEXT, p_id TEXT) RETURNS JSON
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT COALESCE(
+    (SELECT json_build_object('net', net, 'id', id, 'name', name, 'lat', lat, 'lon', lon) FROM lp_nodes WHERE net = p_net AND id = p_id),
+    (SELECT json_build_object('net', 'idf', 'id', p_id, 'name', MIN(name), 'lat', AVG(lat), 'lon', AVG(lon))
+       FROM idfm_ref_stops WHERE p_net = 'idf' AND COALESCE(parent_ref, stop_ref) = p_id HAVING COUNT(*) > 0)) $$;
+REVOKE ALL ON FUNCTION public.public_stop_info(TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.public_stop_info(TEXT, TEXT) TO anon, service_role;
