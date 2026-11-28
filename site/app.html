@@ -520,7 +520,7 @@ route(/^\/$/, async () => {
       const f = j.legs[0], l = j.legs[j.legs.length - 1];
       return `<div class="item" style="cursor:default"><span class="t">${fmt.time(f.dep)} → ${fmt.time(l.arr)}</span><span class="r">${j.legs.some(x => x.info && x.info.planned) && !(l.arr_delay >= 60) ? `<span class="d">${L("horaire prévu", "timetable")}</span>` : badge(l.arr_delay, false)}</span>
         <span class="s">${j.legs.map(x => esc(modeName(x.info && x.info.mode, x.info && x.info.line))).join(" › ")}${j.legs.length > 1 ? ` · ${L("correspondance à", "change at")} ${esc(j.legs[1].from[0])}` : " · direct"}</span><span class="s rk" data-risk="${esc(JSON.stringify(j.legs.map(x => [x.net, x.info && x.info.line_id]).filter(x => x[1])))}"></span></div>`; }).join("")}</div>`
-      : `<p class="muted" style="margin:0">${L("Aucun train trouvé dans les 3 prochaines heures (trains, RER, Transilien).", "No train found in the next 3 hours (trains, RER, Transilien).")}</p>`;
+      : `<p class="muted" style="margin:0">${L("Aucun train trouvé d'ici demain (trains, RER, Transilien).", "No train found until tomorrow (trains, RER, Transilien).")}</p>`;
     showRisk();
     const ids = new Set(js.flatMap(j => j.legs.map(x => x.info && x.info.line_id)).filter(Boolean));
     const d = await rpc("public_disruptions", {days: 1});
@@ -1057,13 +1057,18 @@ route(/^\/mois(?:\/(\d{6}))?$/, async ym => {
   };
   $("voice").onclick = async () => {
     const b = $("voice"); b.disabled = true; b.innerHTML = `<span class="spin" aria-hidden="true"></span> ${L("Gus prépare ta voix…", "Gus is preparing the voice…")}`;
+    // Téléphones : le son n'est autorisé que s'il démarre pendant l'appui. On « réveille » le lecteur et la voix du
+    // navigateur tout de suite, avec un silence ; la vraie voix arrive ensuite dans le même lecteur.
+    const A = $("aud"); try { A.muted = false; A.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="; A.play().catch(() => {}); } catch (e) {}
+    try { const u0 = new SpeechSynthesisUtterance(" "); u0.volume = 0; speechSynthesis.speak(u0); } catch (e) {}
     const body = {lang: LPI.lang, month: mo, trips: S.n, late: S.late, minutes: S.minutes, worst: S.worst, claims: S.claims, euros: S.euros || null, demo: S.demo};
     const speakLocal = txt => { try { const u = new SpeechSynthesisUtterance(txt); u.lang = LPI.lang === "en" ? "en-GB" : "fr-FR"; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} };
     try {
       const r = await fetch(`${LP.CFG.url}/functions/v1/voice`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body), signal: AbortSignal.timeout(30000)});
       if (r.ok && (r.headers.get("content-type") || "").includes("audio")) {
         const txt = decodeURIComponent(r.headers.get("x-text") || ""), url = URL.createObjectURL(await r.blob());
-        $("aud").src = url; $("aud").hidden = false; $("voiceDl").href = url; $("voiceDl").hidden = false; $("vtext").textContent = txt; $("aud").play().catch(() => {});
+        $("aud").src = url; $("aud").hidden = false; $("voiceDl").href = url; $("voiceDl").hidden = false; $("vtext").textContent = txt;
+        $("aud").play().catch(() => toast(L("Appuie sur lecture pour écouter", "Tap play to listen")));
       } else {
         const j = await r.json().catch(() => ({})); $("vtext").textContent = (j.text || "") + (j.text ? ` (${L("voix du navigateur : la voix ElevenLabs est indisponible pour le moment", "browser voice: the ElevenLabs voice is unavailable right now")})` : "");
         if (j.text) speakLocal(j.text); else toast(L("Résumé vocal indisponible", "Voice summary unavailable"));

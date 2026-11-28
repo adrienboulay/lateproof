@@ -442,6 +442,15 @@ function say(text) {
   });
 }
 function stopSpeaking() { if (canSpeak) speechSynthesis.cancel(); }
+// Téléphones (Safari iOS surtout) : la voix n'a le droit de parler que si elle a été « réveillée » pendant un geste
+// de l'utilisateur. On la réveille à chaque appui (micro, envoyer, suggestion) avec une phrase vide et muette.
+let speechReady = false;
+function unlockSpeech() {
+  if (!canSpeak || speechReady) return;
+  try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); speechSynthesis.resume(); speechReady = true; } catch (e) {}
+}
+document.addEventListener("pointerdown", unlockSpeech, {capture: true});
+document.addEventListener("keydown", unlockSpeech, {capture: true});
 speakBox.checked = store.get("lp-speak") === true;
 speakBox.addEventListener("change", () => { store.set("lp-speak", speakBox.checked); if (!speakBox.checked) stopSpeaking(); });
 handsBox.checked = store.get("lp-handsfree") === true;
