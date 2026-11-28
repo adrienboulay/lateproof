@@ -4,6 +4,7 @@
 
 | | |
 |---|---|
+| **Demo video (2 min)** | https://youtu.be/bprK2UhxoTc |
 | **Live app** | https://adrienboulay.github.io/lateproof/ |
 | **30-second demo, no train needed** | https://adrienboulay.github.io/lateproof/app.html#/demo loads a real late train from yesterday, already sealed on Solana. It walks through the official delay, the compensation, a signed certificate, its verification and the monthly story. |
 | **Solana program (devnet)** | `8RKxwUR3X1vUG2HD2ruHYaPFa9ahExbMsCzg1L44aJeu` ([explorer](https://explorer.solana.com/address/8RKxwUR3X1vUG2HD2ruHYaPFa9ahExbMsCzg1L44aJeu?cluster=devnet)) |
@@ -19,6 +20,7 @@
 | Program address in the README | Table above |
 | Public repository, README and setup instructions | This repository, [Run it yourself](#run-it-yourself) |
 | Open source | [MIT License](LICENSE) |
+| Demo video under 3 minutes | [youtu.be/bprK2UhxoTc](https://youtu.be/bprK2UhxoTc) (2:04) |
 | Live demo link | [Live app](https://adrienboulay.github.io/lateproof/) and [judge demo](https://adrienboulay.github.io/lateproof/app.html#/demo) |
 | Built before vs. during the hackathon | [Built before / during the hackathon](#built-before--during-the-hackathon) |
 | Solana libraries and SDKs | Anchor + LiteSVM (Rust), `solders` (Python publisher), `@solana/kit` + `@x402/svm` (agent), raw Solana JSON-RPC in the browser. Details in [How Solana is used](#how-solana-is-used) |
