@@ -220,3 +220,5 @@ body{background-image:var(--grain)}
 /* Téléphone : le bas du contenu peut remonter au-dessus du bouton rond de Gus */
 @media (max-width:1023px){body[data-app="app"] main{padding-bottom:84px}}
 @media (max-width:1023px){body:has(.gus-fab) footer{padding-bottom:96px}}
+/* Petit texte rouge sur gris clair (étiquette « Pendant » de l’accueil) : rouge éclairci pour rester lisible (contraste 5:1) */
+.pill3 .tag.k-o{color:#FF6B6B!important}
