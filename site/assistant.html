@@ -429,28 +429,47 @@ function pickVoice() {
 }
 if (canSpeak) { pickVoice(); speechSynthesis.addEventListener?.("voiceschanged", pickVoice); }
 else speakBox.closest("label").hidden = true;
-// Renvoie une promesse tenue quand Gus a fini de parler (ou au bout de 12 s au plus).
-function say(text) {
-  if (!canSpeak) return Promise.resolve();
-  stopSpeaking();
-  return new Promise((done) => {
-    const u = new SpeechSynthesisUtterance(text.replace(/[*_#`>«»]/g, "").replace(/(\d+)h(\d\d)/g, EN ? "$1:$2" : "$1 heures $2").replace(/→/g, EN ? " to " : " vers "));
-    u.lang = EN ? "en-GB" : "fr-FR"; if (voice) u.voice = voice; u.rate = 1.05;
-    const t = setTimeout(done, 12000);
-    u.onend = u.onerror = () => { clearTimeout(t); done(); };
-    speechSynthesis.speak(u);
-  });
-}
-function stopSpeaking() { if (canSpeak) speechSynthesis.cancel(); }
-// Téléphones (Safari iOS surtout) : la voix n'a le droit de parler que si elle a été « réveillée » pendant un geste
-// de l'utilisateur. On la réveille à chaque appui (micro, envoyer, suggestion) avec une phrase vide et muette.
-let speechReady = false;
+// Gus parle avec sa voix ElevenLabs (fonction serveur « voice », mode Gus) ; si elle ne répond pas, voix du navigateur.
+// Sur téléphone, le son n'est permis que s'il démarre pendant un appui : le lecteur est « réveillé » à chaque appui
+// (silence de 0 s), puis la vraie voix y est jouée quand elle arrive.
+const gusAudio = new Audio(); gusAudio.preload = "auto";
+const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+let speechReady = false, audioPrimed = false;
 function unlockSpeech() {
-  if (!canSpeak || speechReady) return;
-  try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); speechSynthesis.resume(); speechReady = true; } catch (e) {}
+  if (!audioPrimed) { try { gusAudio.src = SILENT; gusAudio.play().then(() => { audioPrimed = true; }).catch(() => {}); } catch (e) {} }
+  if (canSpeak && !speechReady) { try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); speechSynthesis.resume(); speechReady = true; } catch (e) {} }
 }
 document.addEventListener("pointerdown", unlockSpeech, {capture: true});
 document.addEventListener("keydown", unlockSpeech, {capture: true});
+const cleanSay = (text) => text.replace(/[*_#`>«»]/g, "").replace(/(\d+)h(\d\d)/g, EN ? "$1:$2" : "$1 heures $2").replace(/→/g, EN ? " to " : " vers ");
+function sayLocal(text, done) {
+  if (!canSpeak) return done();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = EN ? "en-GB" : "fr-FR"; if (voice) u.voice = voice; u.rate = 1.05;
+  const t = setTimeout(done, 12000);
+  u.onend = u.onerror = () => { clearTimeout(t); done(); };
+  speechSynthesis.speak(u);
+}
+// Renvoie une promesse tenue quand Gus a fini de parler.
+function say(text) {
+  stopSpeaking();
+  const clean = cleanSay(text);
+  return new Promise(async (resolve) => {
+    let over = false; const done = () => { if (!over) { over = true; resolve(); } };
+    try {
+      const r = CFG.url ? await fetch(`${CFG.url}/functions/v1/voice`, {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({lang: EN ? "en" : "fr", say: clean}), signal: AbortSignal.timeout(15000)}) : null;
+      if (r && r.ok && (r.headers.get("content-type") || "").includes("audio")) {
+        const url = URL.createObjectURL(await r.blob());
+        gusAudio.onended = gusAudio.onerror = () => { URL.revokeObjectURL(url); done(); };
+        gusAudio.src = url;
+        await gusAudio.play(); setTimeout(done, 40000); return;
+      }
+    } catch (e) {}
+    sayLocal(clean, done);        // secours : la voix du navigateur
+  });
+}
+function stopSpeaking() { if (canSpeak) speechSynthesis.cancel(); try { gusAudio.pause(); } catch (e) {} }
 speakBox.checked = store.get("lp-speak") === true;
 speakBox.addEventListener("change", () => { store.set("lp-speak", speakBox.checked); if (!speakBox.checked) stopSpeaking(); });
 handsBox.checked = store.get("lp-handsfree") === true;

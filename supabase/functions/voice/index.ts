@@ -2,6 +2,8 @@
 // Elle n'accepte QUE des nombres (jamais de texte libre) : la phrase est écrite ici, ce qui empêche d'utiliser
 // notre quota ElevenLabs comme synthèse vocale gratuite. Quota par visiteur et global par jour (assistant_hit).
 //   POST {lang: "fr"|"en", month: 1-12, trips, late, minutes, worst, claims, euros?, demo?}  ->  audio/mpeg
+// Mode « Gus » : POST {lang, say: "réponse de Gus"} -> la réponse de Gus lue à voix haute (400 caractères au plus,
+// appels depuis notre site uniquement, 30 réponses par visiteur et par jour, 800 au total).
 // Secrets : ELEVENLABS_API_KEY (déjà posé pour la dictée), ELEVENLABS_VOICE_ID (facultatif).
 
 const env = (k: string, d = "") => Deno.env.get(k) || d;
@@ -9,8 +11,9 @@ const ORIGINS = env("ALLOWED_ORIGINS", "https://adrienboulay.github.io,http://lo
 // « George », voix prédéfinie de la bibliothèque ElevenLabs (exemple de la documentation), multilingue avec eleven_flash_v2_5
 const VOICE = env("ELEVENLABS_VOICE_ID", "JBFqnCBsd6RMkjVDRZzb");
 const MODEL = "eleven_flash_v2_5";
+const GUS_VOICE = env("GUS_VOICE_ID", "IKne3meq5aSn9XLyUdCD");   // « Charlie », la voix de Gus dans la vidéo
 
-export type Month = { lang?: string; month?: number; trips?: number; late?: number; minutes?: number; worst?: number; claims?: number; euros?: number | null; demo?: boolean };
+export type Month = { say?: string; lang?: string; month?: number; trips?: number; late?: number; minutes?: number; worst?: number; claims?: number; euros?: number | null; demo?: boolean };
 
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -23,6 +26,11 @@ function dur(min: number, en: boolean) {
 }
 
 // La phrase lue (au plus ~350 caractères)
+// Réponse de Gus : texte nettoyé (pas de mise en forme, pas de liens), 400 caractères au plus
+export function gusText(say: unknown): string {
+  return String(say || "").replace(/https?:\/\/\S+/g, "").replace(/[*_#`>«»\[\]()]/g, "").replace(/→/g, " vers ").replace(/\s+/g, " ").trim().slice(0, 400);
+}
+
 export function summaryText(b: Month): string {
   const en = b.lang === "en";
   const mo = int(b.month, 12), trips = int(b.trips, 999), late = Math.min(int(b.late, 999), trips), minutes = int(b.minutes, 99999), worst = int(b.worst, 9999), claims = int(b.claims, 999);
@@ -59,13 +67,13 @@ async function fingerprint(req: Request): Promise<string> {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`voice|${new Date().toISOString().slice(0, 10)}|${ip}`));
   return "v:" + Array.from(new Uint8Array(h)).slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-async function quotaOk(who: string): Promise<boolean> {
+async function quotaOk(who: string, limit = 6, global = 400): Promise<boolean> {
   const sb = env("SUPABASE_URL").replace(/\/+$/, ""), key = env("SUPABASE_SERVICE_ROLE_KEY");
   if (!sb || !key) return true;
   const r = await fetch(`${sb}/rest/v1/rpc/assistant_hit`, {
     method: "POST", signal: AbortSignal.timeout(8000),
     headers: { apikey: key, ...(key.startsWith("eyJ") ? { Authorization: `Bearer ${key}` } : {}), "Content-Type": "application/json" },
-    body: JSON.stringify({ p_who: who, p_limit: 6, p_global: 400 }),
+    body: JSON.stringify({ p_who: who, p_limit: limit, p_global: global }),
   }).catch(() => null);
   return !r || !r.ok ? true : (await r.json()) === true;   // base indisponible : on laisse passer (le quota ElevenLabs reste la limite)
 }
@@ -84,11 +92,15 @@ export async function handle(req: Request): Promise<Response> {
   if (req.method !== "POST") return json(405, { error: "POST uniquement" });
   const b = (await req.json().catch(() => null)) as Month | null;
   if (!b || typeof b !== "object") return json(400, { error: "JSON attendu" });
-  const text = summaryText(b);
+  const gus = typeof b.say === "string";
+  if (gus && !ORIGINS.includes(origin)) return json(403, { error: "appel depuis le site uniquement" });
+  const text = gus ? gusText(b.say) : summaryText(b);
+  if (!text) return json(400, { error: "texte vide" });
   const key = env("ELEVENLABS_API_KEY");
   if (!key) return json(503, { error: "voix non configurée", text });
-  if (!(await quotaOk(await fingerprint(req)))) return json(429, { error: "quota du jour atteint", text });
-  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICE}?output_format=mp3_44100_64`, {
+  const who = await fingerprint(req);
+  if (!(await (gus ? quotaOk("g" + who, 30, 800) : quotaOk(who)))) return json(429, { error: "quota du jour atteint", text });
+  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${gus ? GUS_VOICE : VOICE}?output_format=mp3_44100_64`, {
     method: "POST", signal: AbortSignal.timeout(25_000),
     headers: { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" },
     body: JSON.stringify({ text, model_id: MODEL, language_code: b.lang === "en" ? "en" : "fr", voice_settings: { stability: 0.5, similarity_boost: 0.75 } }),
