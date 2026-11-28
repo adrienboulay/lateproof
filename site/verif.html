@@ -28,7 +28,7 @@
 <link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
-:root{--bg:#F2F1EC;--surface:#FFFFFF;--surface2:#F2F1EC;--surface3:#E6E5DF;--fg:#121417;--muted:#5C6068;--line:#E6E5DF;--lime:#FFBE98;--orange:#C2410C;--blue:#121417;--on-blue:#FFFFFF;--soft:#FFFFFF;--ok:#3E6B00;--okfg:#3E6B00;--bad:#C2410C;--warn:#C2410C;--display:"Manrope","Segoe UI",system-ui,sans-serif;--head:"Bricolage Grotesque","Manrope",sans-serif;--mono:"Manrope","Segoe UI",system-ui,sans-serif;color-scheme:light}
+:root{--bg:#F2F1EC;--surface:#FFFFFF;--surface2:#F2F1EC;--surface3:#E6E5DF;--fg:#121417;--muted:#5C6068;--line:#E6E5DF;--lime:#FFBE98;--orange:#B0175A;--blue:#121417;--on-blue:#FFFFFF;--soft:#FFFFFF;--ok:#3E6B00;--okfg:#3E6B00;--bad:#B0175A;--warn:#B0175A;--display:"Manrope","Segoe UI",system-ui,sans-serif;--head:"Bricolage Grotesque","Manrope",sans-serif;--mono:"Manrope","Segoe UI",system-ui,sans-serif;color-scheme:light}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 var(--display)}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:6px}
@@ -77,19 +77,19 @@ body{font-variant-numeric:tabular-nums}
 /* ---- Revision E : calme et relief. Gros titres gras et aplats lime seulement par touches. ---- */
 h1,h2,h3{font-family:var(--head);font-weight:700;letter-spacing:-.015em}
 .wm{font:700 1.15rem var(--head);letter-spacing:-.02em;color:var(--fg)}
-.d-ok{background:rgb(255 190 152/.12);color:var(--lime)}.d-mid,.d-bad{background:rgb(255 138 92/.14);color:var(--orange)}
+.d-ok{background:rgb(255 190 152/.12);color:var(--lime)}.d-mid,.d-bad{background:rgb(255 92 147/.14);color:var(--orange)}
 .top{background:transparent;border-bottom:0}
 .banner{padding:6px 16px 0;background:transparent!important}
 .banner .in{background:#FFFFFF;border-radius:22px;padding:16px 18px;box-shadow:0 1px 2px rgb(18 20 23/.06),0 8px 24px rgb(18 20 23/.06)}
 .banner h1{font-size:1.3rem;font-weight:700;letter-spacing:-.01em;color:#121417}
 .banner p{color:#5C6068;opacity:1}
-.banner.bad .in{box-shadow:inset 0 0 0 2px #C2410C,0 8px 24px rgb(18 20 23/.06)}
+.banner.bad .in{box-shadow:inset 0 0 0 2px #B0175A,0 8px 24px rgb(18 20 23/.06)}
 .card,details{background:#FFFFFF;border:0;border-radius:22px;box-shadow:0 1px 2px rgb(18 20 23/.06),0 8px 24px rgb(18 20 23/.06)}
 .intro{background:#FFFFFF;border-radius:22px;box-shadow:0 1px 2px rgb(18 20 23/.06)}
-.big b{font-family:var(--head);font-weight:700;letter-spacing:-.03em;color:#C2410C}
-.leg .r{color:#C2410C}.leg .r.okc{color:#3E6B00}
-.total{border-top-color:#121417}.total span:last-child{color:#C2410C!important}
-.check i{color:#3E6B00}.check i.w,.check i.x{color:#C2410C}
+.big b{font-family:var(--head);font-weight:700;letter-spacing:-.03em;color:#B0175A}
+.leg .r{color:#B0175A}.leg .r.okc{color:#3E6B00}
+.total{border-top-color:#121417}.total span:last-child{color:#B0175A!important}
+.check i{color:#3E6B00}.check i.w,.check i.x{color:#B0175A}
 .btn{background:#FFFFFF;border:0;box-shadow:inset 0 0 0 1.5px #D6D5CF;border-radius:999px}
 a{color:#121417}
 
@@ -119,7 +119,7 @@ document.title = L("Vérifier un justificatif de retard de train | LateProof", "
 $("bTitle").textContent = L("Vérification…", "Checking…");
 $("bSub").textContent = L("Contrôle de la signature et du sceau, directement dans ce navigateur.", "Checking the signature and the seal, right here in your browser.");
 const ICON_OK = `<svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#3DD68C"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#121417" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const ICON_BAD = `<svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#C2410C"/><path d="M8 8l8 8M16 8l-8 8" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+const ICON_BAD = `<svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#B0175A"/><path d="M8 8l8 8M16 8l-8 8" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/></svg>`;
 const LABELS = L({trains: "Trains", arrivee: "Gare d'arrivée", depart: "Gare de départ", etapes: "Détail par étape", checkin: "Heure du check-in", presence: "Présence",
   titulaire: "Titulaire", releves: "Relevés officiels du retard", date: "Date", retard_min: "Retard", arrivee_prevue: "Arrivée prévue", arrivee_reelle: "Arrivée réelle", declare: "Heure prévue"},
   {trains: "Trains", arrivee: "Arrival station", depart: "Departure station", etapes: "Leg by leg", checkin: "Check-in time", presence: "Presence",
@@ -153,7 +153,7 @@ async function main() {
   let legs = []; try { legs = JSON.parse(F.etapes || "[]"); } catch (e) {}
   const sig = chk.signature, browserKey = sig.kind === "browser";
   $("main").innerHTML = `
-    ${seenIntro() ? "" : `<div class="intro" id="intro"><b>${L("En 15 secondes", "In 15 seconds")}</b><span>${L("Cette page vérifie un justificatif de retard de train. Le retard vient des données officielles SNCF et Île-de-France Mobilités. Le justificatif a été signé par le téléphone de son titulaire au moment des faits : s'il avait été modifié, cette page s'afficherait en orange.", "This page checks a train delay certificate. The delay comes from official SNCF and Île-de-France Mobilités data. The certificate was signed by its holder's phone at the time: had it been altered, this page would turn orange.")}</span><button class="btn" id="gotit">${L("Compris", "Got it")}</button></div>`}
+    ${seenIntro() ? "" : `<div class="intro" id="intro"><b>${L("En 15 secondes", "In 15 seconds")}</b><span>${L("Cette page vérifie un justificatif de retard de train. Le retard vient des données officielles SNCF et Île-de-France Mobilités. Le justificatif a été signé par le téléphone de son titulaire au moment des faits : s'il avait été modifié, cette page s'afficherait en rouge.", "This page checks a train delay certificate. The delay comes from official SNCF and Île-de-France Mobilités data. The certificate was signed by its holder's phone at the time: had it been altered, this page would turn red.")}</span><button class="btn" id="gotit">${L("Compris", "Got it")}</button></div>`}
     <section class="card"><span class="kicker">${esc(day)}${legs.length > 1 ? L(` · trajet en ${legs.length} étapes`, ` · ${legs.length}-leg trip`) : ""}</span>
       <div class="big"><b>+${delay}</b><span><b style="font:inherit;color:inherit">min</b> ${L("de retard", "late")}${legs.length > 1 ? L(" au total", " in total") : ""}</span></div>
       ${F.arrivee_prevue && F.arrivee_reelle ? `<span>${L("Arrivée prévue", "Scheduled arrival")} <b>${fmt.time(+F.arrivee_prevue)}</b>${F.arrivee ? ` ${L("à", "at")} ${esc(F.arrivee)}` : ""}, ${L("arrivée réelle", "actual arrival")} <b>${fmt.time(+F.arrivee_reelle)}</b>.</span>` : ""}
@@ -167,7 +167,7 @@ async function main() {
     <section class="card">
       <div class="check"><i aria-hidden="true">✓</i><span>${F.presence ? `<b>${esc(F.presence.split(" : ")[0])}</b> : ${esc(F.presence.split(" : ").slice(1).join(" : "))}` : L("Présence non communiquée", "Presence not shared")}${F.checkin ? ` (${L("check-in à", "check-in at")} ${fmt.time(+F.checkin)})` : ""}.</span></div>
       <div class="check"><i aria-hidden="true" class="${browserKey ? "w" : ""}">${browserKey ? "!" : "✓"}</i><span>${browserKey ? L("Signé par <b>la clé du navigateur</b> de son titulaire (sans déverrouillage par visage ou empreinte).", "Signed by <b>its holder's browser key</b> (no face or fingerprint unlock).") : `${L("Signé par <b>le téléphone de son titulaire</b>", "Signed by <b>its holder's phone</b>")}${sig.userVerified ? L(", déverrouillé par visage, empreinte ou code", ", unlocked by face, fingerprint or PIN") : ""}.`}${F.titulaire ? ` ${L("Titulaire", "Holder")} : <b>${esc(F.titulaire)}</b>.` : ""}</span></div>
-      <div class="check"><i aria-hidden="true">✓</i><span>${L("Scellé le", "Sealed on")} ${new Date(c.at * 1000).toLocaleString(locale, {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris"})} : ${L("<b>impossible à modifier</b> sans que cette page passe à l'orange.", "<b>cannot be changed</b> without this page turning orange.")}</span></div>
+      <div class="check"><i aria-hidden="true">✓</i><span>${L("Scellé le", "Sealed on")} ${new Date(c.at * 1000).toLocaleString(locale, {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris"})} : ${L("<b>impossible à modifier</b> sans que cette page passe au rouge.", "<b>cannot be changed</b> without this page turning red.")}</span></div>
       <div class="check" id="cross"><i aria-hidden="true" class="w">…</i><span>${L("Comparaison avec les relevés officiels…", "Comparing with the official records…")}</span></div>
       <div class="check" id="chain"><i aria-hidden="true" class="w">…</i><span>${L("Vérification du sceau sur Solana…", "Checking the seal on Solana…")}</span></div>
       ${hidden.length ? `<div class="check"><i aria-hidden="true" class="w">◦</i><span class="muted">${L("Non montré par le titulaire, mais scellé", "Not shown by the holder, but sealed")} : ${esc(hidden.join(", "))}.</span></div>` : ""}

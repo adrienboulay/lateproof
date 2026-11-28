@@ -28,7 +28,7 @@
 <link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
-:root{--bg:#121417;--surface:#1A1D21;--surface2:#22262B;--surface3:#2B3036;--fg:#E6E6E0;--muted:#9DA2AA;--line:#2B3036;--lime:#FFBE98;--orange:#FF8A5C;
+:root{--bg:#121417;--surface:#1A1D21;--surface2:#22262B;--surface3:#2B3036;--fg:#E6E6E0;--muted:#9DA2AA;--line:#2B3036;--lime:#FFBE98;--orange:#FF5C93;
   --display:"Manrope","Segoe UI",system-ui,sans-serif;--head:"Bricolage Grotesque","Manrope",sans-serif;color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -47,7 +47,7 @@ h1,h2,h3{font-family:var(--head);font-weight:700;letter-spacing:-.015em;line-hei
 .kick{font:800 .78rem var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--lime)}
 .intro h1{margin-top:12px;font-size:clamp(2rem,5vw,3.4rem)}
 .intro p{margin:16px 0 0;font-size:1.1rem;color:#C9CCD3}
-.warn{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;padding:16px 18px;border-radius:20px;background:rgb(255 138 92/.10);color:#F1D9CE;font-size:.95rem;margin-bottom:18px;max-width:52rem}
+.warn{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;padding:16px 18px;border-radius:20px;background:rgb(255 92 147/.10);color:#F1D9CE;font-size:.95rem;margin-bottom:18px;max-width:52rem}
 .warn b{color:var(--orange)}
 .warn svg{width:22px;height:22px;color:var(--orange);margin-top:2px}
 .figs{display:flex;flex-wrap:wrap;gap:8px 28px;margin:4px 0 22px;color:var(--muted)}
@@ -236,8 +236,8 @@ $("story").onclick = async () => {
   try {
     const blob = await LPStory.draw({kicker: L("Classement de la semaine", "This week's ranking"), title: L("Les lignes les plus en retard", "The most delayed train lines"),
       rankColors: true, valueW: 190,
-      rows: [...await Promise.all(R.worst.slice(0, 5).map(async (x, i) => ({value: pct(Math.round(x.pct15)), label: lineName(x), sub: lineSub(x), color: i < 3 ? "#FF8A5C" : "#FFBE98", badge: await LPLines.forStory(x)}))),
-        ...((R.metro || []).length ? [{section: L("Métro et tram", "Metro and tram")}, ...await Promise.all(R.metro.slice(0, 2).map(async x => ({value: pct(Math.round(x.pct15)), label: lineName(x), sub: L("rames à +15 min", "trains at +15 min"), color: "#FF8A5C", badge: await LPLines.forStory(x)})))] : [])],
+      rows: [...await Promise.all(R.worst.slice(0, 5).map(async (x, i) => ({value: pct(Math.round(x.pct15)), label: lineName(x), sub: lineSub(x), color: i < 3 ? "#FF5C93" : "#FFBE98", badge: await LPLines.forStory(x)}))),
+        ...((R.metro || []).length ? [{section: L("Métro et tram", "Metro and tram")}, ...await Promise.all(R.metro.slice(0, 2).map(async x => ({value: pct(Math.round(x.pct15)), label: lineName(x), sub: L("rames à +15 min", "trains at +15 min"), color: "#FF5C93", badge: await LPLines.forStory(x)})))] : [])],
       note: L(`Part des trains à +15 min, du ${dmy(R.since)} au ${dmy(R.until)}. Basé sur ${SPAN.days} jours de relevés seulement : indicatif.`, `Share of trains at +15 min, ${dmy(R.since)} to ${dmy(R.until)}. Based on only ${SPAN.days} days of records: indicative.`)});
     $("story").hidden = true; $("storyShare").hidden = false;
     $("storyShare").onclick = async () => { const r = await LPStory.share(blob, `lateproof-classement-${R.until}.png`, L("Les lignes les plus en retard cette semaine, d'après LateProof", "This week's most delayed train lines, by LateProof")); if (r === "downloaded") toast(L("Image téléchargée", "Image downloaded")); };
