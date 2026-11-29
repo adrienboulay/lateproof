@@ -22,7 +22,7 @@
 <meta name="twitter:description" content="Vérifiez en 3 secondes un justificatif de retard LateProof : signature, comparaison avec les relevés officiels SNCF et IDFM, sceau sur Solana.">
 <meta name="twitter:image" content="https://adrienboulay.github.io/lateproof/img/og.jpg">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "LateProof", "item": "https://adrienboulay.github.io/lateproof/"}, {"@type": "ListItem", "position": 2, "name": "Vérifier un justificatif de retard de train", "item": "https://adrienboulay.github.io/lateproof/verif.html"}]}</script>
-<meta name="theme-color" content="#F2F1EC">
+<meta name="theme-color" content="#0F1114">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FFBE98'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%230B0C0F' stroke-width='10' stroke-linecap='round' pathLength='360' stroke-dasharray='120 360' transform='rotate(-90 32 32)'/%3E%3Ccircle cx='32' cy='32' r='7' fill='%230B0C0F'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -93,6 +93,19 @@ h1,h2,h3{font-family:var(--head);font-weight:700;letter-spacing:-.015em}
 .btn{background:#FFFFFF;border:0;box-shadow:inset 0 0 0 1.5px #D6D5CF;border-radius:999px}
 a{color:#121417}
 
+/* ---- Révision G : sombre, comme l'appli (pêche pour l'accent, vert « vérifié », rouge vif pour le retard) ---- */
+:root{--bg:#0F1114;--surface:#171A1E;--surface2:#1E2227;--surface3:#282D34;--fg:#E6E6E0;--muted:#9DA2AA;--line:#282D34;--lime:#FFBE98;--orange:#FF3B3B;--blue:#FFBE98;--soft:#171A1E;--ok:#3DD68C;--okfg:#3DD68C;--bad:#FF3B3B;--warn:#FF8A5C;color-scheme:dark}
+body{background:#0F1114;color:#E6E6E0}
+.banner .in,.card,details,.intro{background:#171A1E;box-shadow:inset 0 1px 0 rgb(255 255 255/.08),0 2px 4px rgb(0 0 0/.4),0 24px 48px -20px rgb(0 0 0/.8)}
+.banner h1{color:#E6E6E0}.banner p{color:#9DA2AA}
+.banner.ok .in{box-shadow:inset 0 0 0 2px rgb(61 214 140/.55),0 24px 48px -20px rgb(0 0 0/.8)}
+.banner.bad .in{box-shadow:inset 0 0 0 2px #FF3B3B,0 24px 48px -20px rgb(0 0 0/.8)}
+.big b,.leg .r,.total span:last-child{color:#FF3B3B!important}.leg .r.okc{color:#3DD68C}
+.total{border-top-color:#E6E6E0}
+.check i{color:#3DD68C}.check i.w{color:#FF8A5C}.check i.x{color:#FF3B3B}
+.btn{background:#1E2227;color:#E6E6E0;box-shadow:inset 0 0 0 1.5px #282D34}
+a{color:#FFBE98}.wm,.brand{color:#E6E6E0}
+
 /* ---- Ordinateur : page plus large, retard et détail côte à côte ---- */
 @media (min-width:1024px){
   .banner .in, main{max-width:1000px}
@@ -119,7 +132,7 @@ document.title = L("Vérifier un justificatif de retard de train | LateProof", "
 $("bTitle").textContent = L("Vérification…", "Checking…");
 $("bSub").textContent = L("Contrôle de la signature et du sceau, directement dans ce navigateur.", "Checking the signature and the seal, right here in your browser.");
 const ICON_OK = `<svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#3DD68C"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#121417" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const ICON_BAD = `<svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#C81E1E"/><path d="M8 8l8 8M16 8l-8 8" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+const ICON_BAD = `<svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#FF3B3B"/><path d="M8 8l8 8M16 8l-8 8" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/></svg>`;
 const LABELS = L({trains: "Trains", arrivee: "Gare d'arrivée", depart: "Gare de départ", etapes: "Détail par étape", checkin: "Heure du check-in", presence: "Présence",
   titulaire: "Titulaire", releves: "Relevés officiels du retard", date: "Date", retard_min: "Retard", arrivee_prevue: "Arrivée prévue", arrivee_reelle: "Arrivée réelle", declare: "Heure prévue"},
   {trains: "Trains", arrivee: "Arrival station", depart: "Departure station", etapes: "Leg by leg", checkin: "Check-in time", presence: "Presence",
