@@ -514,7 +514,8 @@ route(/^\/$/, async () => {
   if (running) refreshRunning(running);
   if (!home) return;
   try {
-    const r = await rpc("public_journey", {p_from_net: home.a.net, p_from_id: home.a.id, p_to_net: home.b.net, p_to_id: home.b.id});
+    let r = null;   // 3 h, puis 12 h, puis 30 h s'il n'y a rien
+    for (const win of [10800, 43200, 108000]) { r = await rpc("public_journey", {p_from_net: home.a.net, p_from_id: home.a.id, p_to_net: home.b.net, p_to_id: home.b.id, p_win: win}); if (r.journeys && r.journeys.length) break; }
     const js = best(r.journeys || []).slice(0, 3);
     $("opts").innerHTML = js.length ? `<div class="list">${js.map(j => {
       const f = j.legs[0], l = j.legs[j.legs.length - 1];

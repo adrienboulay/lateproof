@@ -69,10 +69,12 @@ REVOKE ALL ON FUNCTION public.lp_leg_info(TEXT, TEXT, TEXT) FROM PUBLIC, anon, a
 -- Les correspondances sont calculees avec les retards CONNUS (heure reelle d'arrivee du 1er train + marche + 2 min
 -- <= heure reelle de depart du 2e). Renvoie jusqu'a 40 candidats ; la page garde les meilleurs (partir plus tard,
 -- arriver plus tot). Identifiants = ceux de public_station_map().
-CREATE OR REPLACE FUNCTION public.public_journey(p_from_net TEXT, p_from_id TEXT, p_to_net TEXT, p_to_id TEXT) RETURNS JSON
+DROP FUNCTION IF EXISTS public.public_journey(TEXT, TEXT, TEXT, TEXT);
+CREATE OR REPLACE FUNCTION public.public_journey(p_from_net TEXT, p_from_id TEXT, p_to_net TEXT, p_to_id TEXT, p_win INTEGER DEFAULT 10800) RETURNS JSON
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
 DECLARE today TEXT := to_char(now() AT TIME ZONE 'Europe/Paris', 'YYYYMMDD'); t0 BIGINT := EXTRACT(EPOCH FROM now())::bigint; r JSON;
-        tomorrow TEXT := to_char((now() AT TIME ZONE 'Europe/Paris') + interval '1 day', 'YYYYMMDD'); win BIGINT;
+        tomorrow TEXT := to_char((now() AT TIME ZONE 'Europe/Paris') + interval '1 day', 'YYYYMMDD');
+        win BIGINT := LEAST(GREATEST(COALESCE(p_win, 10800), 3600), 108000);
         alat FLOAT8; alon FLOAT8; blat FLOAT8; blon FLOAT8;
 BEGIN
   -- Position des deux gares (meme une station de metro, absente des noeuds « train ») : on part de toutes les gares a
@@ -81,8 +83,8 @@ BEGIN
   IF alat IS NULL AND p_from_net = 'idf' THEN SELECT AVG(lat), AVG(lon) INTO alat, alon FROM idfm_ref_stops WHERE COALESCE(parent_ref, stop_ref) = p_from_id; END IF;
   SELECT lat, lon INTO blat, blon FROM lp_nodes WHERE net = p_to_net AND id = p_to_id;
   IF blat IS NULL AND p_to_net = 'idf' THEN SELECT AVG(lat), AVG(lon) INTO blat, blon FROM idfm_ref_stops WHERE COALESCE(parent_ref, stop_ref) = p_to_id; END IF;
-  -- Fenetre de depart : 3 h ; si rien, 12 h ; si toujours rien, 30 h (les premiers trains du lendemain, horaires prevus)
-  FOR win IN SELECT unnest(ARRAY[10800, 43200, 108000]) LOOP
+  -- Fenetre de depart : p_win secondes (3 h par defaut). La page rappelle avec 12 h puis 30 h s'il n'y a rien :
+  -- un appel par fenetre, chacun dans la limite de temps des requetes publiques.
   WITH
   pa AS (SELECT net, id FROM lp_nodes WHERE lat BETWEEN alat - .0036 AND alat + .0036 AND lon BETWEEN alon - .0054 AND alon + .0054
            AND 111000 * sqrt((lat - alat) ^ 2 + ((lon - alon) * cos(radians(alat))) ^ 2) < 400
@@ -95,7 +97,7 @@ BEGIN
   sb AS (SELECT 'sncf' AS net, id AS stop, id AS node FROM pb WHERE net = 'sncf'
          UNION ALL SELECT 'idf', s.stop_ref, pb.id FROM pb JOIN idfm_ref_stops s ON pb.net = 'idf' AND COALESCE(s.parent_ref, s.stop_ref) = pb.id),
   -- Departs de A (3 h) et arrivees a B (8 h), trains non supprimes
-  ea AS MATERIALIZED (
+  ea AS MATERIALIZED (SELECT * FROM (
     SELECT 'sncf' AS net, u.train_num AS trip, NULL::bigint AS k, u.stop_index AS idx, u.sched_departure_ts AS t,
            COALESCE(u.departure_delay_s, 0) AS dl, sa.node, FALSE AS st
       FROM sa JOIN stop_updates u ON u.uic = sa.stop AND u.service_date = today
@@ -113,8 +115,8 @@ BEGIN
       FROM sa JOIN idfm_stop_updates u ON u.stop_ref = sa.stop JOIN idfm_trains t ON t.journey_key = u.journey_key
      WHERE sa.net = 'idf' AND t.service_date = today AND u.aimed_departure_ts IS NOT NULL
        AND COALESCE(u.status, '') <> 'CANCELLED' AND COALESCE(t.status, '') <> 'CANCELLED'
-       AND u.aimed_departure_ts + GREATEST(COALESCE(u.departure_delay_s, 0), 0) BETWEEN t0 - 300 AND t0 + win),
-  eb AS MATERIALIZED (
+       AND u.aimed_departure_ts + GREATEST(COALESCE(u.departure_delay_s, 0), 0) BETWEEN t0 - 300 AND t0 + win) x0 ORDER BY t LIMIT 400),
+  eb AS MATERIALIZED (SELECT * FROM (
     SELECT 'sncf' AS net, u.train_num AS trip, NULL::bigint AS k, u.stop_index AS idx, COALESCE(u.sched_arrival_ts, u.sched_departure_ts) AS t,
            COALESCE(u.arrival_delay_s, u.departure_delay_s, 0) AS dl, sb.node, FALSE AS st
       FROM sb JOIN stop_updates u ON u.uic = sb.stop AND u.service_date = today
@@ -132,7 +134,7 @@ BEGIN
       FROM sb JOIN idfm_stop_updates u ON u.stop_ref = sb.stop JOIN idfm_trains t ON t.journey_key = u.journey_key
      WHERE sb.net = 'idf' AND t.service_date = today
        AND COALESCE(u.status, '') <> 'CANCELLED' AND COALESCE(t.status, '') <> 'CANCELLED'
-       AND COALESCE(u.aimed_arrival_ts, u.aimed_departure_ts) BETWEEN t0 - 300 AND t0 + win + 18000),
+       AND COALESCE(u.aimed_arrival_ts, u.aimed_departure_ts) BETWEEN t0 - 300 AND t0 + win + 18000) x1 ORDER BY t LIMIT 600),
   dir AS MATERIALIZED (
     SELECT DISTINCT ON (a.net, a.trip) a.net, a.trip, a.t AS dep, a.dl AS ddl, a.node AS na, b.t AS arr, b.dl AS adl, b.node AS nb
       FROM ea a JOIN eb b ON b.net = a.net AND b.trip = a.trip AND b.t > a.t
@@ -209,12 +211,10 @@ BEGIN
     LEFT JOIN nm fb ON fb.net = COALESCE(c.net2, c.net) AND fb.id = c.nb
     LEFT JOIN nm f1 ON f1.net = c.net AND f1.id = c.n1
     LEFT JOIN nm f2 ON f2.net = c.net2 AND f2.id = c.n2;
-  EXIT WHEN json_array_length(r -> 'journeys') > 0;
-  END LOOP;
   RETURN r;
 END $$;
-REVOKE ALL ON FUNCTION public.public_journey(TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.public_journey(TEXT, TEXT, TEXT, TEXT) TO anon, service_role;
+REVOKE ALL ON FUNCTION public.public_journey(TEXT, TEXT, TEXT, TEXT, INTEGER) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.public_journey(TEXT, TEXT, TEXT, TEXT, INTEGER) TO anon, service_role;
 
 -- Gares « train » les plus proches d'un point (adresse collee, clic sur la carte, ma position) : 5 au plus, a moins de 3 km.
 CREATE OR REPLACE FUNCTION public.public_nearest_stops(p_lat DOUBLE PRECISION, p_lon DOUBLE PRECISION) RETURNS JSON

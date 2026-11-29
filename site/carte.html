@@ -1828,9 +1828,16 @@ async function openTrip(a, b) {
   addRecent({t: "trip", a, b, name: `${endLabel(a)} → ${endLabel(b)}`});
   const me = ctx;
   let d = null;
-  for (let k = 0; k < 2 && !d; k++) {   // une seconde chance, 1,5 s plus tard, si la base est lente ou se recharge
-    if (k) await new Promise(r => setTimeout(r, 1500));
-    try { d = await rpc("public_journey", {p_from_net: a.net, p_from_id: a.id, p_to_net: b.net, p_to_id: b.id}); } catch (e) { d = null; }
+  // 3 h d'abord ; si rien ne part, 12 h puis 30 h (les premiers trains du lendemain). Une seconde chance en cas d'erreur.
+  for (const win of [10800, 43200, 108000]) {
+    let got = null;
+    for (let k = 0; k < 2 && !got; k++) {
+      if (k) await new Promise(r => setTimeout(r, 1500));
+      try { got = await rpc("public_journey", {p_from_net: a.net, p_from_id: a.id, p_to_net: b.net, p_to_id: b.id, p_win: win}); } catch (e) { got = null; }
+    }
+    if (!ctx || ctx.type !== "trip" || ctx.a !== a || ctx.b !== b) return;
+    if (got) d = got;
+    if (!got || (got.journeys && got.journeys.length)) break;
   }
   if (!ctx || ctx.type !== "trip" || ctx.a !== a || ctx.b !== b) return;
   let js = d && d.journeys ? bestJourneys(d.journeys) : [];
