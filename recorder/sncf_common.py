@@ -50,9 +50,11 @@ def bulk_upsert(cur, table, cols, rows, keys, updates, touch=True):
     rows = list({tuple(r[i] for i in kidx): r for r in rows}.values())
     tmp = f"tmp_{table}"
     collist = ", ".join(cols)
-    # Table temporaire creee une seule fois par session puis videe : la recreer a chaque releve ecrivait
-    # dans le catalogue (et donc dans le journal) a chaque appel. Les tables temporaires ne sont pas journalisees.
-    cur.execute(f"CREATE TEMP TABLE IF NOT EXISTS {tmp} AS SELECT {collist} FROM {table} WITH NO DATA")
+    # Table temporaire creee une seule fois par session : la recreer a chaque releve ecrivait dans le catalogue.
+    # ON COMMIT DELETE ROWS : le fichier est remis a zero a chaque commit. Avec un simple DELETE, les lignes mortes
+    # s'accumulaient pendant les ~6 h de la session (l'autovacuum ne passe jamais sur les tables temporaires) :
+    # plus de 200 Mo comptes dans la taille de la base.
+    cur.execute(f"CREATE TEMP TABLE IF NOT EXISTS {tmp} ON COMMIT DELETE ROWS AS SELECT {collist} FROM {table} WITH NO DATA")
     cur.execute(f"DELETE FROM {tmp}")
     with cur.copy(f"COPY {tmp} ({collist}) FROM STDIN") as cp:
         for r in rows:

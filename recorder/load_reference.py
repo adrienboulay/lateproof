@@ -93,15 +93,18 @@ def main():
         cur = con.cursor()
         t0 = time.time()
         bulk_upsert(cur, "ref_routes", ["route_id", "agency_id", "short_name", "long_name", "route_type", "color", "updated_at"],
-                    routes, ["route_id"], {c: None for c in ["agency_id", "short_name", "long_name", "route_type", "color", "updated_at"]})
+                    routes, ["route_id"], {c: None for c in ["agency_id", "short_name", "long_name", "route_type", "color", "updated_at"]}, touch=False)
         bulk_upsert(cur, "ref_stops", ["stop_id", "uic", "name", "lat", "lon", "location_type", "parent_station", "updated_at"],
-                    stops, ["stop_id"], {c: None for c in ["uic", "name", "lat", "lon", "location_type", "parent_station", "updated_at"]})
+                    stops, ["stop_id"], {c: None for c in ["uic", "name", "lat", "lon", "location_type", "parent_station", "updated_at"]}, touch=False)
         bulk_upsert(cur, "ref_trips", ["trip_id", "train_num", "route_id", "service_id", "headsign", "direction_id", "mode",
                                        "origin_uic", "dest_uic", "updated_at"],
                     trips, ["trip_id"], {c: None for c in ["train_num", "route_id", "service_id", "headsign", "direction_id",
-                                                           "mode", "origin_uic", "dest_uic", "updated_at"]})
-        bulk_upsert(cur, "ref_calendar", ["service_id", "service_date"], calendar, ["service_id", "service_date"], {})
-        cur.execute("DELETE FROM ref_day_stops")
+                                                           "mode", "origin_uic", "dest_uic", "updated_at"]}, touch=False)
+        # touch=False ci-dessus : une ligne n'est reecrite que si elle change (avant, toutes les lignes l'etaient chaque nuit).
+        # ref_calendar n'est plus chargee : aucune requete ne la lit (les horaires du jour sont calcules ici, dans day_stops)
+        # et elle pesait plus de 100 Mo. TRUNCATE plutot que DELETE : pas de lignes mortes ni d'index qui gonflent.
+        cur.execute("TRUNCATE ref_calendar")
+        cur.execute("TRUNCATE ref_day_stops")
         with cur.copy("COPY ref_day_stops (service_date, trip_id, seq, train_num, uic, arr_ts, dep_ts) FROM STDIN") as cp:
             for x in dstops: cp.write_row(x)
         cur.execute("INSERT INTO ref_loads VALUES (%s,%s,%s,%s,%s,%s)", (now, feed_version, len(routes), len(stops), len(trips), len(calendar)))
